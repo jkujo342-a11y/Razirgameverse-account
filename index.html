@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080d18">
+  <title>RazorGameVerse | Account</title>
+  <style>
+    :root { color-scheme: dark; --bg:#080d18; --panel:#101a2b; --line:#223149; --text:#f3f6fb; --muted:#9aa9bd; --blue:#2585f5; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; display:grid; place-items:center; padding:24px; background:var(--bg); color:var(--text); font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif; }
+    main { width:min(100%,420px); }
+    header { margin-bottom:28px; font-size:15px; font-weight:750; letter-spacing:.11em; }
+    header span { color:#55a5ff; }
+    .panel { padding:28px; border:1px solid var(--line); border-radius:16px; background:var(--panel); }
+    h1 { margin:0 0 8px; font-size:27px; letter-spacing:-.04em; }
+    .sub { margin:0 0 24px; color:var(--muted); }
+    button,input { width:100%; min-height:46px; border-radius:9px; font:inherit; }
+    button { border:0; padding:11px 15px; background:var(--blue); color:white; font-weight:650; cursor:pointer; }
+    button.secondary { margin-top:10px; border:1px solid var(--line); background:transparent; color:var(--text); }
+    button:disabled { opacity:.55; cursor:wait; }
+    input { margin:4px 0 12px; padding:11px 13px; border:1px solid var(--line); outline:none; background:#0b1321; color:var(--text); }
+    input:focus { border-color:var(--blue); }
+    .hidden { display:none !important; }
+    .status { min-height:22px; margin:14px 0 0; color:var(--muted); font-size:13px; overflow-wrap:anywhere; }
+    .account { padding:14px; margin:0 0 18px; border:1px solid var(--line); border-radius:10px; }
+    .label { color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.08em; }
+    .username { margin-top:3px; font-size:19px; font-weight:700; overflow-wrap:anywhere; }
+    footer { margin-top:18px; text-align:center; color:#718198; font-size:12px; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>RAZOR<span>GAMEVERSE</span></header>
+    <section class="panel">
+      <div id="signedOut">
+        <h1>Your RGV account</h1>
+        <p class="sub">Sign in to create your player identity.</p>
+        <button id="googleBtn" type="button">Continue with Google</button>
+      </div>
+
+      <div id="signedIn" class="hidden">
+        <h1>Player profile</h1>
+        <p class="sub">Your public RGV username is shown below.</p>
+        <div class="account">
+          <div class="label">RGV username</div>
+          <div class="username" id="currentUsername">Player</div>
+        </div>
+        <label class="label" for="usernameInput">Change username</label>
+        <input id="usernameInput" maxlength="24" autocomplete="nickname" placeholder="Choose a username">
+        <button id="saveBtn" type="button">Save username</button>
+        <button id="logoutBtn" class="secondary" type="button">Sign out</button>
+      </div>
+      <p class="status" id="status" role="status" aria-live="polite"></p>
+    </section>
+    <footer>RazorGameVerse</footer>
+  </main>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+    import {
+      getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged,
+      updateProfile, signOut
+    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDHNCFXr29VelfZYOQkONsNyf4zV5pUDWY",
+      authDomain: "razorgameverse.firebaseapp.com",
+      projectId: "razorgameverse",
+      storageBucket: "razorgameverse.firebasestorage.app",
+      messagingSenderId: "368253250742",
+      appId: "1:368253250742:web:5554c8b0b792b7ff864a17",
+      measurementId: "G-9K7S3P1H6B"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const provider = new GoogleAuthProvider();
+
+    const signedOut = document.getElementById("signedOut");
+    const signedIn = document.getElementById("signedIn");
+    const status = document.getElementById("status");
+    const usernameInput = document.getElementById("usernameInput");
+    const currentUsername = document.getElementById("currentUsername");
+    const googleBtn = document.getElementById("googleBtn");
+    const saveBtn = document.getElementById("saveBtn");
+    const logoutBtn = document.getElementById("logoutBtn");
+
+    function message(text) { status.textContent = text; }
+
+    googleBtn.addEventListener("click", async () => {
+      googleBtn.disabled = true;
+      message("Opening Google sign-in…");
+      try {
+        await signInWithPopup(auth, provider);
+        message("Signed in successfully.");
+      } catch (error) {
+        message(error.code === "auth/popup-closed-by-user"
+          ? "Sign-in was cancelled."
+          : "Sign-in failed: " + error.message);
+      } finally {
+        googleBtn.disabled = false;
+      }
+    });
+
+    saveBtn.addEventListener("click", async () => {
+      const username = usernameInput.value.trim();
+      if (!/^[A-Za-z0-9_]{3,24}$/.test(username)) {
+        message("Use 3–24 letters, numbers, or underscores.");
+        return;
+      }
+      if (!auth.currentUser) return;
+      saveBtn.disabled = true;
+      try {
+        await updateProfile(auth.currentUser, { displayName: username });
+        currentUsername.textContent = username;
+        usernameInput.value = username;
+        message("Username saved.");
+      } catch (error) {
+        message("Could not save username: " + error.message);
+      } finally {
+        saveBtn.disabled = false;
+      }
+    });
+
+    logoutBtn.addEventListener("click", async () => {
+      try {
+        await signOut(auth);
+        message("You have signed out.");
+      } catch (error) {
+        message("Sign-out failed: " + error.message);
+      }
+    });
+
+    onAuthStateChanged(auth, user => {
+      signedOut.classList.toggle("hidden", !!user);
+      signedIn.classList.toggle("hidden", !user);
+      if (user) {
+        const name = user.displayName || "";
+        currentUsername.textContent = name || "Username not set";
+        usernameInput.value = name;
+        message(user.email ? "Signed in as " + user.email : "Signed in.");
+      } else {
+        currentUsername.textContent = "Player";
+        usernameInput.value = "";
+      }
+    });
+  </script>
+</body>
+</html>
